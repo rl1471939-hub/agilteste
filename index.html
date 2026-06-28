@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Pagamento Pix - Suas Chaves</title>
+    <script src="https://sdk.mercadopago.com/js/v2"></script>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:Arial,sans-serif; }
+        body { background:#f8fafc; padding:30px; }
+        .card { max-width:480px; margin:0 auto; background:white; padding:30px; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,0.1); }
+        h1 { text-align:center; color:#064e3b; margin-bottom:25px; font-size:22px; }
+        .valor { background:#ecfccb; border:2px solid #16a34a; padding:20px; border-radius:8px; text-align:center; margin-bottom:25px; }
+        .valor h2 { color:#166534; margin:0 0 8px; }
+        .btn { display:block; width:100%; padding:14px; font-size:17px; font-weight:bold; border:none; border-radius:8px; background:#064e3b; color:white; cursor:pointer; }
+        .btn:hover { background:#053d2e; }
+        .area-pix { margin-top:30px; text-align:center; }
+        #qrcode { margin:0 auto 15px; padding:12px; background:white; border-radius:8px; max-width:220px; box-shadow:0 1px 4px rgba(0,0,0,0.1); }
+        .codigo { background:#1e293b; color:white; padding:15px; border-radius:6px; font-family:monospace; word-break:break-all; cursor:pointer; margin:15px 0; }
+        .msg { margin-top:10px; font-weight:bold; }
+        .sucesso { color:#16a34a; display:none; }
+        .erro { color:#dc2626; display:none; padding:12px; background:#fee2e2; border-radius:6px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Gerar Pix de Teste</h1>
+        <div class="valor">
+            <h2>R$ 2,00</h2>
+            <p>Taxa de análise (ambiente de teste)</p>
+        </div>
+
+        <button class="btn" onclick="gerarPix()">Gerar Código Pix</button>
+
+        <div id="erro" class="erro"></div>
+
+        <div class="area-pix">
+            <div id="qrcode">Aguardando...</div>
+            <div id="codigoPix" class="codigo" onclick="copiar()">Código Pix aparecerá aqui</div>
+            <div id="copiado" class="msg sucesso">✅ Código copiado!</div>
+        </div>
+    </div>
+
+    <script>
+        // ✅ CHAVE PÚBLICA - AQUI NO INÍCIO, PARA INICIALIZAR A SDK
+        const mpPublicKey = "TEST-f7a87774-6976-43f2-97d4-b6071960698b";
+        const mp = new MercadoPago(mpPublicKey, { locale: "pt-BR" });
+
+        // ✅ CHAVE PRIVADA - USADA SOMENTE NA AUTORIZAÇÃO DA API
+        const mpAccessToken = "TEST-6982970442719738-062808-df4e2cf6ac5c08a685c441a07e5dac1b-3422363934";
+
+        async function gerarPix() {
+            document.getElementById("erro").style.display = "none";
+            document.getElementById("qrcode").innerHTML = "Gerando...";
+            document.getElementById("codigoPix").textContent = "";
+
+            try {
+                // Usamos proxy seguro para contornar CORS
+                const resposta = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent("https://api.mercadopago.com/v1/payments"), {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${mpAccessToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        transaction_amount: 2.00,
+                        description: "Taxa análise de crédito",
+                        payment_method_id: "pix",
+                        payer: {
+                            email: "teste@exemplo.com",
+                            first_name: "Cliente",
+                            last_name: "Teste",
+                            identification: { type: "CPF", number: "12345678909" }
+                        }
+                    })
+                });
+
+                const dados = await resposta.json();
+                console.log("Resposta MP:", dados);
+
+                if (!resposta.ok || dados.error) throw new Error(dados.message || "Falha na requisição");
+
+                const pix = dados.point_of_interaction.transaction_data;
+                document.getElementById("qrcode").innerHTML = `<img src="data:image/png;base64,${pix.qr_code_base64}" width="200">`;
+                document.getElementById("codigoPix").textContent = pix.qr_code;
+
+            } catch (erro) {
+                document.getElementById("erro").textContent = `Erro: ${erro.message}`;
+                document.getElementById("erro").style.display = "block";
+                document.getElementById("qrcode").innerHTML = "❌ Não gerado";
+            }
+        }
+
+        function copiar() {
+            const texto = document.getElementById("codigoPix").textContent;
+            if (!texto) return;
+            navigator.clipboard.writeText(texto);
+            const msg = document.getElementById("copiado");
+            msg.style.display = "block";
+            setTimeout(() => msg.style.display = "none", 2000);
+        }
+    </script>
+</body>
+</html>
